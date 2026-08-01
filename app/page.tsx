@@ -5,6 +5,7 @@ import {
   createGame,
   fire,
   update,
+  generateMathProblem,
   PLAYER_MAX_SPEED,
   PLAYER_MAX_LIVES,
   DEFAULT_DIFFICULTY,
@@ -12,6 +13,7 @@ import {
   type GameState,
   type GameStatus,
   type HudData,
+  type MathProblem,
 } from './lib/game';
 import { GameRenderer } from './lib/renderer';
 import { drawMinimap, MINIMAP_SIZE } from './lib/minimap';
@@ -24,6 +26,11 @@ const DIFFICULTY_LABELS: Record<Difficulty, string> = {
   hard: 'Сложная',
 };
 
+const DEFAULT_PAUSE_INTERVAL_SEC = 25;
+const MIN_PAUSE_INTERVAL_SEC = 10;
+const MAX_PAUSE_INTERVAL_SEC = 120;
+const PAUSE_INTERVAL_STEP_SEC = 5;
+
 export default function AerialGame() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const minimapRef = useRef<HTMLCanvasElement | null>(null);
@@ -31,9 +38,20 @@ export default function AerialGame() {
   const restartRef = useRef<(() => void) | null>(null);
   const startRef = useRef<((d: Difficulty) => void) | null>(null);
   const difficultyRef = useRef<Difficulty>(DEFAULT_DIFFICULTY);
+  const resumePauseRef = useRef<(() => void) | null>(null);
+  const digitPauseRef = useRef<((d: string) => void) | null>(null);
+  const backspacePauseRef = useRef<(() => void) | null>(null);
+  const submitPauseRef = useRef<(() => void) | null>(null);
 
   const [screen, setScreen] = useState<Screen>('start');
   const [difficulty, setDifficulty] = useState<Difficulty>(DEFAULT_DIFFICULTY);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [pauseIntervalSec, setPauseIntervalSec] = useState(DEFAULT_PAUSE_INTERVAL_SEC);
+  const pauseIntervalRef = useRef(DEFAULT_PAUSE_INTERVAL_SEC);
+  const [paused, setPaused] = useState(false);
+  const [problem, setProblem] = useState<MathProblem | null>(null);
+  const [entered, setEntered] = useState('');
+  const [wrong, setWrong] = useState(false);
   const [hud, setHud] = useState<HudData>({
     kills: 0,
     total: 0,
@@ -63,6 +81,8 @@ export default function AerialGame() {
     let lastHud = 0;
     let statusRef: GameStatus = 'playing';
     let screenRefValue: Screen = 'start';
+    let pausedRef = false;
+    let pauseTimer = 0;
 
     renderer.resize();
     window.addEventListener('resize', renderer.resize);
@@ -73,6 +93,12 @@ export default function AerialGame() {
       gameRef.current = game;
       statusRef = game.status;
       screenRefValue = 'playing';
+      pausedRef = false;
+      pauseTimer = 0;
+      setPaused(false);
+      setProblem(null);
+      setEntered('');
+      setWrong(false);
       setDifficulty(diff);
       setScreen('playing');
       setStatus('playing');
@@ -84,9 +110,28 @@ export default function AerialGame() {
     restartRef.current = restartGame;
     startRef.current = startGame;
 
+    const resumeGame = () => {
+      pausedRef = false;
+      pauseTimer = 0;
+      setPaused(false);
+      setProblem(null);
+      setEntered('');
+      setWrong(false);
+    };
+    resumePauseRef.current = resumeGame;
+
     const onKeyDown = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
       if (k === ' ' || k.startsWith('arrow')) e.preventDefault();
+      if (pausedRef) {
+        if (/^[0-9]$/.test(k)) digitPauseRef.current?.(k);
+        else if (k === 'backspace') backspacePauseRef.current?.();
+        else if (k === 'enter') {
+          e.preventDefault();
+          submitPauseRef.current?.();
+        }
+        return;
+      }
       if (screenRefValue === 'playing') {
         if (k === 'r') restartGame();
       } else if (k === 'enter') {
@@ -96,9 +141,11 @@ export default function AerialGame() {
       game?.keys.add(k);
     };
     const onKeyUp = (e: KeyboardEvent) => {
+      if (pausedRef) return;
       game?.keys.delete(e.key.toLowerCase());
     };
     const onMouseDown = () => {
+      if (pausedRef) return;
       if (game && game.status === 'playing') fire(game, performance.now());
     };
 
@@ -111,7 +158,20 @@ export default function AerialGame() {
       lastTime = time;
 
       if (game && screenRefValue === 'playing') {
-        update(game, dt, time);
+        if (!pausedRef && game.status === 'playing') {
+          pauseTimer += dt * 1000;
+          if (pauseTimer >= pauseIntervalRef.current * 1000) {
+            pausedRef = true;
+            setPaused(true);
+            setProblem(generateMathProblem());
+            setEntered('');
+            setWrong(false);
+          }
+        }
+
+        if (!pausedRef) {
+          update(game, dt, time);
+        }
         renderer.render(game, dt, time);
         if (minimapCtx) drawMinimap(minimapCtx, game, MINIMAP_SIZE);
 
@@ -156,6 +216,34 @@ export default function AerialGame() {
     setDifficulty(d);
   };
 
+  const handlePauseDigit = (d: string) => {
+    if (paused && entered.length < 2) setEntered((prev) => prev + d);
+  };
+  const handlePauseBackspace = () => {
+    if (paused) setEntered((prev) => prev.slice(0, -1));
+  };
+  const handlePauseSubmit = () => {
+    if (!paused || !problem || entered === '') return;
+    if (parseInt(entered, 10) === problem.answer) {
+      resumePauseRef.current?.();
+    } else {
+      setWrong(true);
+      setEntered('');
+    }
+  };
+  digitPauseRef.current = handlePauseDigit;
+  backspacePauseRef.current = handlePauseBackspace;
+  submitPauseRef.current = handlePauseSubmit;
+
+  const handleToggleSettings = () => {
+    setSettingsOpen((v) => !v);
+  };
+  const handleIntervalChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const v = Number(e.target.value);
+    setPauseIntervalSec(v);
+    pauseIntervalRef.current = v;
+  };
+
   return (
     <div className="game-root">
       <div ref={containerRef} className="game-canvas" />
@@ -197,6 +285,36 @@ export default function AerialGame() {
             </div>
           </div>
 
+          <div className="start-section">
+            <div className="settings-head">
+              <h2 className="start-heading">Настройки</h2>
+              <button className="settings-btn" onClick={handleToggleSettings}>
+                {settingsOpen ? 'Скрыть' : 'Настройки'}
+              </button>
+            </div>
+            {settingsOpen && (
+              <div className="settings-panel">
+                <div className="settings-row">
+                  <span>Пауза с примером каждые:</span>
+                  <span className="settings-value">{pauseIntervalSec} сек</span>
+                </div>
+                <input
+                  type="range"
+                  className="settings-slider"
+                  min={MIN_PAUSE_INTERVAL_SEC}
+                  max={MAX_PAUSE_INTERVAL_SEC}
+                  step={PAUSE_INTERVAL_STEP_SEC}
+                  value={pauseIntervalSec}
+                  onChange={handleIntervalChange}
+                />
+                <div className="settings-range-labels">
+                  <span>{MIN_PAUSE_INTERVAL_SEC} сек</span>
+                  <span>{MAX_PAUSE_INTERVAL_SEC} сек</span>
+                </div>
+              </div>
+            )}
+          </div>
+
           <button className="start-btn" onClick={handleStart}>
             Играть
           </button>
@@ -225,6 +343,34 @@ export default function AerialGame() {
               <div className="hud-boost-fill" style={{ width: `${hud.boost * 100}%` }} />
             </div>
           </div>
+
+          {paused && problem && (
+            <div className="overlay overlay-pause">
+              <h2 className="pause-title">Реши пример</h2>
+              <div className="pause-example">{problem.text}</div>
+              <div className={`pause-answer ${wrong ? 'wrong' : ''}`}>
+                {entered || <span className="pause-answer-placeholder">?</span>}
+              </div>
+              {wrong && <div className="pause-error">Неверно, попробуй ещё раз</div>}
+              <div className="keypad">
+                {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
+                  <button key={d} className="key-btn" onClick={() => handlePauseDigit(d)}>
+                    {d}
+                  </button>
+                ))}
+                <button className="key-btn key-btn-backspace" onClick={handlePauseBackspace}>
+                  ⌫
+                </button>
+                <button className="key-btn" onClick={() => handlePauseDigit('0')}>
+                  0
+                </button>
+                <button className="key-btn key-btn-check" onClick={handlePauseSubmit}>
+                  ✓
+                </button>
+              </div>
+              <p className="pause-hint">Реши пример, чтобы продолжить игру</p>
+            </div>
+          )}
 
           {status === 'won' && (
             <div className="overlay overlay-win">
