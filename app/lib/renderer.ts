@@ -11,8 +11,16 @@ import {
 const CAM_BACK = 90;
 const CAM_UP = 55;
 const CAM_LOOK_AHEAD = 55;
-const CAM_FOV = 58;
+const HORIZONTAL_FOV = 90;
+const FOV_MIN = 40;
+const FOV_MAX = 80;
 const FLIGHT_HEIGHT = 3;
+
+const computeVerticalFov = (aspect: number): number => {
+  const a = Math.max(aspect, 0.1);
+  const rad = Math.atan(Math.tan((HORIZONTAL_FOV * Math.PI) / 360) / a);
+  return Math.min(FOV_MAX, Math.max(FOV_MIN, (rad * 180) / Math.PI));
+};
 
 const toWorldX = (gameX: number): number => gameX - MAP_WIDTH / 2;
 const toWorldZ = (gameY: number): number => gameY - MAP_HEIGHT / 2;
@@ -238,12 +246,8 @@ export class GameRenderer {
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.Fog(0xd9e9f7, 600, 3200);
 
-    this.camera = new THREE.PerspectiveCamera(
-      CAM_FOV,
-      container.clientWidth / Math.max(container.clientHeight, 1),
-      1,
-      4500,
-    );
+    const initialAspect = container.clientWidth / Math.max(container.clientHeight, 1);
+    this.camera = new THREE.PerspectiveCamera(computeVerticalFov(initialAspect), initialAspect, 1, 4500);
 
     // небо
     const sky = new THREE.Mesh(
@@ -296,7 +300,9 @@ export class GameRenderer {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h);
-    this.camera.aspect = w / h;
+    const aspect = w / h;
+    this.camera.fov = computeVerticalFov(aspect);
+    this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
   };
 

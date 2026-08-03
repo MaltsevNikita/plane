@@ -31,6 +31,12 @@ const MIN_PAUSE_INTERVAL_SEC = 10;
 const MAX_PAUSE_INTERVAL_SEC = 120;
 const PAUSE_INTERVAL_STEP_SEC = 5;
 
+const getMinimapSize = (): number => {
+  if (typeof window === 'undefined') return MINIMAP_SIZE;
+  const vmin = Math.min(window.innerWidth, window.innerHeight);
+  return Math.round(Math.min(Math.max(vmin * 0.16, 96), MINIMAP_SIZE));
+};
+
 export default function AerialGame() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const minimapRef = useRef<HTMLCanvasElement | null>(null);
@@ -69,12 +75,16 @@ export default function AerialGame() {
     const renderer = new GameRenderer(container);
     const minimapCanvas = minimapRef.current;
     const minimapCtx = minimapCanvas ? minimapCanvas.getContext('2d') : null;
-    if (minimapCanvas && minimapCtx) {
+    let minimapSize = getMinimapSize();
+    const applyMinimapSize = () => {
+      if (!minimapCanvas || !minimapCtx) return;
+      minimapSize = getMinimapSize();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      minimapCanvas.width = Math.round(MINIMAP_SIZE * dpr);
-      minimapCanvas.height = Math.round(MINIMAP_SIZE * dpr);
+      minimapCanvas.width = Math.round(minimapSize * dpr);
+      minimapCanvas.height = Math.round(minimapSize * dpr);
       minimapCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
+    };
+    applyMinimapSize();
     let game: GameState | null = null;
     let rafId = 0;
     let lastTime = performance.now();
@@ -85,7 +95,11 @@ export default function AerialGame() {
     let pauseTimer = 0;
 
     renderer.resize();
-    window.addEventListener('resize', renderer.resize);
+    const handleResize = () => {
+      renderer.resize();
+      applyMinimapSize();
+    };
+    window.addEventListener('resize', handleResize);
 
     const startGame = (diff: Difficulty) => {
       difficultyRef.current = diff;
@@ -173,7 +187,7 @@ export default function AerialGame() {
           update(game, dt, time);
         }
         renderer.render(game, dt, time);
-        if (minimapCtx) drawMinimap(minimapCtx, game, MINIMAP_SIZE);
+        if (minimapCtx) drawMinimap(minimapCtx, game, minimapSize);
 
         if (time - lastHud > 100) {
           lastHud = time;
@@ -197,7 +211,7 @@ export default function AerialGame() {
 
     return () => {
       cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', renderer.resize);
+      window.removeEventListener('resize', handleResize);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('mousedown', onMouseDown);

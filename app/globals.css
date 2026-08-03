@@ -30,8 +30,8 @@ body {
   position: absolute;
   left: 16px;
   bottom: 16px;
-  width: 180px;
-  height: 180px;
+  width: clamp(96px, 16vmin, 180px);
+  height: clamp(96px, 16vmin, 180px);
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow: 0 0 16px rgba(0, 0, 0, 0.6);
@@ -76,7 +76,7 @@ body {
   font-weight: 700;
   text-shadow: 0 0 6px rgba(0, 0, 0, 0.9);
   pointer-events: none;
-  padding: 8px 14px;
+  padding: clamp(6px, 1vmin, 8px) clamp(10px, 1.8vmin, 14px);
   border-radius: 10px;
   background: rgba(0, 0, 0, 0.42);
   backdrop-filter: blur(3px);
@@ -86,14 +86,14 @@ body {
 .hud-lives {
   top: 16px;
   left: 20px;
-  font-size: 18px;
+  font-size: clamp(14px, 2.2vmin, 18px);
   color: #ff6b9d;
 }
 
 .hud-kills {
   top: 16px;
   right: 20px;
-  font-size: 18px;
+  font-size: clamp(14px, 2.2vmin, 18px);
   color: #ff6b6b;
 }
 
@@ -101,13 +101,13 @@ body {
   bottom: 16px;
   left: 50%;
   transform: translateX(-50%);
-  font-size: 14px;
+  font-size: clamp(12px, 1.8vmin, 14px);
   color: #7ee2a8;
   text-align: center;
 }
 
 .hud-speed-bar {
-  width: 160px;
+  width: clamp(120px, 18vmin, 160px);
   height: 8px;
   background: rgba(255, 255, 255, 0.15);
   border-radius: 4px;
@@ -126,13 +126,13 @@ body {
   bottom: 56px;
   left: 50%;
   transform: translateX(-50%);
-  font-size: 13px;
+  font-size: clamp(11px, 1.7vmin, 13px);
   color: #7dd3fc;
   text-align: center;
 }
 
 .hud-boost-bar {
-  width: 160px;
+  width: clamp(120px, 18vmin, 160px);
   height: 6px;
   background: rgba(255, 255, 255, 0.15);
   border-radius: 3px;
@@ -162,8 +162,19 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 18px;
+  justify-content: flex-start;
+  gap: clamp(10px, 2vmin, 18px);
+  padding: 20px 16px;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.overlay > :first-child {
+  margin-top: auto;
+}
+
+.overlay > :last-child {
+  margin-bottom: auto;
 }
 
 .overlay-win {
@@ -179,7 +190,7 @@ body {
 
 .start-title {
   margin: 0;
-  font-size: 44px;
+  font-size: clamp(28px, 5.5vmin, 44px);
   letter-spacing: 4px;
   color: #9cc6ee;
   text-shadow: 0 0 28px rgba(120, 180, 255, 0.7);
@@ -189,7 +200,7 @@ body {
   max-width: 520px;
   margin: 0;
   color: rgba(230, 240, 255, 0.85);
-  font-size: 15px;
+  font-size: clamp(12px, 1.8vmin, 15px);
   line-height: 1.5;
 }
 
@@ -197,13 +208,14 @@ body {
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 12px;
-  padding: 14px 22px;
-  min-width: 320px;
+  padding: clamp(10px, 1.8vmin, 14px) clamp(14px, 2.6vmin, 22px);
+  min-width: min(320px, 84vw);
+  box-sizing: border-box;
 }
 
 .start-heading {
   margin: 0 0 8px;
-  font-size: 15px;
+  font-size: clamp(12px, 1.8vmin, 15px);
   letter-spacing: 2px;
   text-transform: uppercase;
   color: #9cc6ee;
@@ -214,7 +226,7 @@ body {
   padding: 0;
   list-style: none;
   color: rgba(230, 240, 255, 0.9);
-  font-size: 14px;
+  font-size: clamp(12px, 1.8vmin, 14px);
   line-height: 1.8;
   text-align: left;
 }
@@ -224,18 +236,18 @@ body {
   background: rgba(255, 255, 255, 0.14);
   border-radius: 4px;
   padding: 1px 6px;
-  font-size: 13px;
+  font-size: clamp(11px, 1.6vmin, 13px);
 }
 
 .difficulty-row {
   display: flex;
-  gap: 10px;
+  gap: clamp(6px, 1.4vmin, 10px);
   justify-content: center;
 }
 
 .difficulty-btn {
-  padding: 10px 22px;
-  font-size: 15px;
+  padding: clamp(8px, 1.4vmin, 10px) clamp(14px, 2.6vmin, 22px);
+  font-size: clamp(12px, 1.8vmin, 15px);
   font-weight: 700;
   color: rgba(230, 240, 255, 0.85);
   background: rgba(255, 255, 255, 0.08);
@@ -268,8 +280,8 @@ body {
 }
 
 .settings-btn {
-  padding: 6px 16px;
-  font-size: 13px;
+  padding: clamp(5px, 0.9vmin, 6px) clamp(12px, 2vmin, 16px);
+  font-size: clamp(11px, 1.6vmin, 13px);
   font-weight: 700;
   color: rgba(230, 240, 255, 0.85);
   background: rgba(255, 255, 255, 0.08);
@@ -294,7 +306,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  font-size: 14px;
+  font-size: clamp(12px, 1.8vmin, 14px);
   color: rgba(230, 240, 255, 0.9);
 }
 
@@ -320,8 +332,8 @@ body {
 }
 
 .start-btn {
-  padding: 14px 52px;
-  font-size: 20px;
+  padding: clamp(10px, 1.8vmin, 14px) clamp(30px, 5vmin, 52px);
+  font-size: clamp(16px, 2.6vmin, 20px);
   font-weight: 800;
   letter-spacing: 2px;
   color: #05070d;
@@ -340,7 +352,7 @@ body {
 .start-hint {
   margin: 0;
   color: rgba(230, 240, 255, 0.45);
-  font-size: 13px;
+  font-size: clamp(11px, 1.6vmin, 13px);
 }
 
 .overlay-lose {
@@ -349,7 +361,7 @@ body {
 }
 
 .overlay-title {
-  font-size: 56px;
+  font-size: clamp(34px, 7vmin, 56px);
   letter-spacing: 4px;
   margin: 0;
 }
@@ -366,13 +378,13 @@ body {
 
 .overlay-sub {
   color: rgba(255, 255, 255, 0.75);
-  font-size: 15px;
+  font-size: clamp(13px, 1.9vmin, 15px);
   margin: 0;
 }
 
 .restart-btn {
-  padding: 12px 34px;
-  font-size: 18px;
+  padding: clamp(10px, 1.7vmin, 12px) clamp(24px, 4vmin, 34px);
+  font-size: clamp(15px, 2.2vmin, 18px);
   font-weight: 700;
   color: #05070d;
   background: #e6edf3;
@@ -394,7 +406,7 @@ body {
 
 .pause-title {
   margin: 0;
-  font-size: 24px;
+  font-size: clamp(18px, 3vmin, 24px);
   letter-spacing: 3px;
   text-transform: uppercase;
   color: #9cc6ee;
@@ -402,7 +414,7 @@ body {
 }
 
 .pause-example {
-  font-size: 64px;
+  font-size: clamp(40px, 8vmin, 64px);
   font-weight: 800;
   letter-spacing: 4px;
   color: #ffffff;
@@ -410,18 +422,18 @@ body {
 }
 
 .pause-answer {
-  min-width: 120px;
-  min-height: 58px;
+  min-width: clamp(80px, 15vmin, 120px);
+  min-height: clamp(40px, 7vmin, 58px);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 42px;
+  font-size: clamp(30px, 6vmin, 42px);
   font-weight: 800;
   color: #7ee2a8;
   background: rgba(255, 255, 255, 0.07);
   border: 2px solid rgba(126, 226, 168, 0.5);
   border-radius: 12px;
-  padding: 6px 20px;
+  padding: clamp(4px, 1vmin, 6px) clamp(12px, 2.4vmin, 20px);
 }
 
 .pause-answer.wrong {
@@ -436,7 +448,7 @@ body {
 
 .pause-error {
   margin: -6px 0 0;
-  font-size: 15px;
+  font-size: clamp(12px, 1.8vmin, 15px);
   font-weight: 700;
   color: #f87171;
 }
@@ -444,18 +456,18 @@ body {
 .pause-hint {
   margin: 0;
   color: rgba(230, 240, 255, 0.5);
-  font-size: 13px;
+  font-size: clamp(11px, 1.6vmin, 13px);
 }
 
 .keypad {
   display: grid;
-  grid-template-columns: repeat(3, 72px);
-  gap: 10px;
+  grid-template-columns: repeat(3, clamp(48px, 9vmin, 72px));
+  gap: clamp(6px, 1.2vmin, 10px);
 }
 
 .key-btn {
-  height: 58px;
-  font-size: 24px;
+  height: clamp(40px, 7vmin, 58px);
+  font-size: clamp(18px, 3vmin, 24px);
   font-weight: 800;
   color: #e6edf3;
   background: rgba(255, 255, 255, 0.1);
@@ -474,7 +486,7 @@ body {
 }
 
 .key-btn-backspace {
-  font-size: 22px;
+  font-size: clamp(16px, 2.6vmin, 22px);
   color: #fde68a;
 }
 
