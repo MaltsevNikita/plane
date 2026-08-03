@@ -167,6 +167,22 @@ export interface HudData {
   boosting: boolean;
 }
 
+export interface MathProblem {
+  text: string;
+  answer: number;
+}
+
+export const generateMathProblem = (): MathProblem => {
+  if (Math.random() < 0.5) {
+    const a = 1 + Math.floor(Math.random() * 9);
+    const b = 1 + Math.floor(Math.random() * 9);
+    return { text: `${a} + ${b} = ?`, answer: a + b };
+  }
+  const a = 5 + Math.floor(Math.random() * 6);
+  const b = 1 + Math.floor(Math.random() * 4);
+  return { text: `${a} − ${b} = ?`, answer: a - b };
+};
+
 export interface GameState {
   player: PlayerState;
   enemies: EnemyState[];

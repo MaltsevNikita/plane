@@ -27,6 +27,78 @@ const drawPlane = (
   ctx.restore();
 };
 
+const drawPlayerPlane = (
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  angle: number,
+  color: string,
+  scale: number,
+): void => {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.scale(scale, scale);
+  ctx.fillStyle = color;
+
+  ctx.beginPath();
+  // фюзеляж
+  ctx.moveTo(6, 0);
+  ctx.lineTo(2.5, 0.9);
+  ctx.lineTo(-2.5, 0.8);
+  ctx.lineTo(-4.8, 0.5);
+  ctx.lineTo(-5.6, 0);
+  ctx.lineTo(-4.8, -0.5);
+  ctx.lineTo(-2.5, -0.8);
+  ctx.lineTo(2.5, -0.9);
+  ctx.closePath();
+  ctx.fill();
+
+  // правое крыло
+  ctx.beginPath();
+  ctx.moveTo(0.8, 1.0);
+  ctx.lineTo(-0.6, 3.8);
+  ctx.lineTo(-2.2, 3.6);
+  ctx.lineTo(-1.6, 0.9);
+  ctx.closePath();
+  ctx.fill();
+
+  // левое крыло
+  ctx.beginPath();
+  ctx.moveTo(0.8, -1.0);
+  ctx.lineTo(-0.6, -3.8);
+  ctx.lineTo(-2.2, -3.6);
+  ctx.lineTo(-1.6, -0.9);
+  ctx.closePath();
+  ctx.fill();
+
+  // правый хвостовой стабилизатор
+  ctx.beginPath();
+  ctx.moveTo(-3.4, 0.5);
+  ctx.lineTo(-4.0, 2.0);
+  ctx.lineTo(-5.0, 1.9);
+  ctx.lineTo(-4.6, 0.5);
+  ctx.closePath();
+  ctx.fill();
+
+  // левый хвостовой стабилизатор
+  ctx.beginPath();
+  ctx.moveTo(-3.4, -0.5);
+  ctx.lineTo(-4.0, -2.0);
+  ctx.lineTo(-5.0, -1.9);
+  ctx.lineTo(-4.6, -0.5);
+  ctx.closePath();
+  ctx.fill();
+
+  // кабина
+  ctx.globalAlpha = 0.55;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.ellipse(1.9, 0, 1.1, 0.75, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+};
+
 export const drawMinimap = (
   ctx: CanvasRenderingContext2D,
   game: GameState,
@@ -73,5 +145,5 @@ export const drawMinimap = (
   }
 
   // игрок с направлением
-  drawPlane(ctx, px, py, game.player.angle, '#22c55e', 1.0);
+  drawPlayerPlane(ctx, px, py, game.player.angle, '#22c55e', 1.0);
 };
