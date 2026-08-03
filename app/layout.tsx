@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Воздушный бой',
+  title: 'World of Samolёtiks',
   description: '2D игра «Воздушный бой» на Canvas — Next.js 14 + TypeScript',
 };
 

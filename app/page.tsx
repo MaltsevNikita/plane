@@ -164,7 +164,7 @@ export default function AerialGame() {
 
       {screen === 'start' && (
         <div className="overlay overlay-start">
-          <h1 className="start-title">ВОЗДУШНЫЙ БОЙ</h1>
+          <h1 className="start-title">World of Samolёtiks</h1>
           <p className="start-desc">
             Уничтожь все вражеские истребители на карте, прежде чем они собьют тебя.
             У тебя 5 жизней. Вражеские ракеты можно сбивать своими.
