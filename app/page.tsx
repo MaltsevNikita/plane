@@ -17,6 +17,7 @@ import {
 } from './lib/game';
 import { GameRenderer } from './lib/renderer';
 import { drawMinimap, MINIMAP_SIZE } from './lib/minimap';
+import TouchControls from './components/TouchControls';
 
 type Screen = 'start' | 'playing';
 
@@ -67,6 +68,18 @@ export default function AerialGame() {
     boosting: false,
   });
   const [status, setStatus] = useState<GameStatus>('playing');
+  const [isTouch, setIsTouch] = useState(false);
+  const pausedStateRef = useRef(false);
+
+  useEffect(() => {
+    pausedStateRef.current = paused;
+  }, [paused]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const coarse = window.matchMedia?.('(pointer: coarse)').matches;
+    setIsTouch(coarse || 'ontouchstart' in window || navigator.maxTouchPoints > 0);
+  }, []);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -158,9 +171,13 @@ export default function AerialGame() {
       if (pausedRef) return;
       game?.keys.delete(e.key.toLowerCase());
     };
-    const onMouseDown = () => {
+    const onMouseDown = (e: MouseEvent) => {
       if (pausedRef) return;
-      if (game && game.status === 'playing') fire(game, performance.now());
+      if (game && game.status === 'playing') {
+        const target = e.target as HTMLElement | null;
+        if (target && target.closest('.touch-controls')) return;
+        fire(game, performance.now());
+      }
     };
 
     window.addEventListener('keydown', onKeyDown);
@@ -258,11 +275,22 @@ export default function AerialGame() {
     pauseIntervalRef.current = v;
   };
 
+  const handleTouchKey = (key: string, down: boolean) => {
+    const g = gameRef.current;
+    if (!g || pausedStateRef.current) return;
+    if (down) g.keys.add(key);
+    else g.keys.delete(key);
+  };
+
   return (
-    <div className="game-root">
+    <div className={`game-root ${isTouch ? 'touch-mode' : ''}`}>
       <div ref={containerRef} className="game-canvas" />
       <canvas ref={minimapRef} className="minimap" />
       <div className="crosshair" />
+
+      {isTouch && screen === 'playing' && status === 'playing' && (
+        <TouchControls onKey={handleTouchKey} />
+      )}
 
       {screen === 'start' && (
         <div className="overlay overlay-start">

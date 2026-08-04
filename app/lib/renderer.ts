@@ -15,6 +15,7 @@ const HORIZONTAL_FOV = 90;
 const FOV_MIN = 40;
 const FOV_MAX = 80;
 const FLIGHT_HEIGHT = 3;
+const BANK_SMOOTH_SPEED = 8;
 
 const computeVerticalFov = (aspect: number): number => {
   const a = Math.max(aspect, 0.1);
@@ -234,6 +235,7 @@ export class GameRenderer {
   private enemyMeshes = new Map<number, THREE.Group>();
   private missileMeshes = new Map<number, MissileVisual>();
   private explosionMap = new Map<number, ExplosionVisual>();
+  private bankMap = new WeakMap<THREE.Group, number>();
 
   constructor(container: HTMLDivElement) {
     this.container = container;
@@ -380,16 +382,21 @@ export class GameRenderer {
 
   private updatePlaneMesh(
     mesh: THREE.Group,
-    p: Pick<PlayerState | EnemyState, 'x' | 'y' | 'angle'>,
+    p: Pick<PlayerState | EnemyState, 'x' | 'y' | 'angle' | 'bank'>,
+    dt: number,
   ): void {
     mesh.position.set(toWorldX(p.x), FLIGHT_HEIGHT, toWorldZ(p.y));
     mesh.rotation.y = Math.PI / 2 - p.angle;
-    mesh.rotation.z = 0;
+    const cur = this.bankMap.get(mesh) ?? p.bank;
+    const f = 1 - Math.exp(-dt * BANK_SMOOTH_SPEED);
+    const next = cur + (p.bank - cur) * f;
+    this.bankMap.set(mesh, next);
+    mesh.rotation.z = -next;
   }
 
   render(game: GameState, dt: number, timeMs: number): void {
     // игрок
-    this.updatePlaneMesh(this.playerGroup, game.player);
+    this.updatePlaneMesh(this.playerGroup, game.player, dt);
     const invulnerable = timeMs < game.invulnerableUntil;
     this.playerGroup.visible = !invulnerable || Math.floor(timeMs / 110) % 2 === 0;
     const thrusting = game.keys.has('w') || game.keys.has('arrowup');
@@ -416,7 +423,7 @@ export class GameRenderer {
     for (const e of game.enemies) {
       const mesh = this.enemyMeshes.get(e.id);
       if (!mesh) continue;
-      this.updatePlaneMesh(mesh, e);
+      this.updatePlaneMesh(mesh, e, dt);
       const ring = mesh.getObjectByName('aggroRing') as THREE.Mesh | undefined;
       if (ring) ring.visible = e.aggro;
     }
