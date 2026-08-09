@@ -129,7 +129,7 @@ export default function AerialGame() {
       setDifficulty(diff);
       setScreen('playing');
       setStatus('playing');
-      setHud({ kills: 0, total: game.total, speed: 0, lives: game.lives, boost: 1, boosting: false });
+      setHud({ kills: 0, total: game.total, speed: PLAYER_MAX_SPEED / 2, lives: game.lives, boost: 1, boosting: false });
     };
     const restartGame = () => {
       startGame(difficultyRef.current);

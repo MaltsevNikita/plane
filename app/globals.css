@@ -12,6 +12,12 @@ body {
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
   user-select: none;
   -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+button,
+input {
+  touch-action: manipulation;
 }
 
 .game-root {
@@ -29,8 +35,8 @@ body {
 
 .minimap {
   position: absolute;
-  left: 16px;
-  bottom: 16px;
+  left: calc(16px + env(safe-area-inset-left, 0px));
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   width: clamp(96px, 16vmin, 180px);
   height: clamp(96px, 16vmin, 180px);
   border-radius: 10px;
@@ -85,21 +91,21 @@ body {
 }
 
 .hud-lives {
-  top: 16px;
-  left: 20px;
+  top: calc(16px + env(safe-area-inset-top, 0px));
+  left: calc(20px + env(safe-area-inset-left, 0px));
   font-size: clamp(14px, 2.2vmin, 18px);
   color: #ff6b9d;
 }
 
 .hud-kills {
-  top: 16px;
-  right: 20px;
+  top: calc(16px + env(safe-area-inset-top, 0px));
+  right: calc(20px + env(safe-area-inset-right, 0px));
   font-size: clamp(14px, 2.2vmin, 18px);
   color: #ff6b6b;
 }
 
 .hud-speed {
-  bottom: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   left: 50%;
   transform: translateX(-50%);
   font-size: clamp(12px, 1.8vmin, 14px);
@@ -124,7 +130,7 @@ body {
 }
 
 .hud-boost {
-  bottom: 56px;
+  bottom: calc(56px + env(safe-area-inset-bottom, 0px));
   left: 50%;
   transform: translateX(-50%);
   font-size: clamp(11px, 1.7vmin, 13px);
@@ -165,7 +171,11 @@ body {
   align-items: center;
   justify-content: flex-start;
   gap: clamp(10px, 2vmin, 18px);
-  padding: 20px 16px;
+  padding:
+    calc(20px + env(safe-area-inset-top, 0px))
+    calc(16px + env(safe-area-inset-right, 0px))
+    calc(20px + env(safe-area-inset-bottom, 0px))
+    calc(16px + env(safe-area-inset-left, 0px));
   overflow-y: auto;
   box-sizing: border-box;
 }
@@ -524,9 +534,24 @@ body {
 
 .touch-mode .minimap {
   left: auto;
-  right: 16px;
+  right: calc(16px + env(safe-area-inset-right, 0px));
   bottom: auto;
-  top: 56px;
+  top: calc(56px + env(safe-area-inset-top, 0px));
+}
+
+.touch-mode .hud-speed {
+  top: calc(16px + env(safe-area-inset-top, 0px));
+  bottom: auto;
+}
+
+.touch-mode .hud-boost {
+  top: calc(62px + env(safe-area-inset-top, 0px));
+  bottom: auto;
+}
+
+.touch-mode .hud-speed-bar,
+.touch-mode .hud-boost-bar {
+  width: clamp(96px, 18vmin, 160px);
 }
 
 .touch-controls {
@@ -536,35 +561,26 @@ body {
   z-index: 5;
 }
 
-.tc-joystick {
+.tc-turn-row {
   position: absolute;
-  left: 20px;
-  bottom: 20px;
-  width: clamp(110px, 24vmin, 140px);
-  height: clamp(110px, 24vmin, 140px);
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.08);
-  border: 2px solid rgba(255, 255, 255, 0.28);
-  box-shadow: 0 0 16px rgba(0, 0, 0, 0.35);
-  pointer-events: auto;
-  touch-action: none;
+  left: calc(20px + env(safe-area-inset-left, 0px));
+  bottom: calc(clamp(60px, 14vmin, 100px) + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  gap: 2px;
 }
 
-.tc-joystick-thumb {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 50%;
-  height: 50%;
-  margin: -25% 0 0 -25%;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.32);
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  box-shadow: 0 0 12px rgba(0, 0, 0, 0.35);
+.tc-turn {
+  position: relative;
+  width: 10vh;
+  height: 10vh;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.45);
+  box-shadow: 0 0 14px rgba(0, 0, 0, 0.35);
+  font-size: clamp(22px, 4vmin, 30px);
 }
 
 .tc-btn {
-  position: absolute;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -587,8 +603,9 @@ body {
 }
 
 .tc-fire {
-  right: 20px;
-  bottom: 20px;
+  position: absolute;
+  right: calc(20px + env(safe-area-inset-right, 0px));
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
   width: clamp(84px, 17vmin, 104px);
   height: clamp(84px, 17vmin, 104px);
   background: rgba(239, 68, 68, 0.55);
@@ -598,12 +615,43 @@ body {
 }
 
 .tc-boost {
-  right: clamp(120px, 23vmin, 148px);
-  bottom: 20px;
+  position: absolute;
+  right: calc(clamp(120px, 23vmin, 148px) + env(safe-area-inset-right, 0px));
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
   width: clamp(70px, 13vmin, 84px);
   height: clamp(70px, 13vmin, 84px);
   background: rgba(37, 99, 235, 0.5);
   border-color: rgba(96, 165, 250, 0.9);
   box-shadow: 0 0 14px rgba(37, 99, 235, 0.5);
   font-size: clamp(10px, 1.6vmin, 12px);
+}
+
+/* Компактный режим для маленьких экранов */
+@media (max-width: 480px), (max-height: 420px) {
+  .overlay {
+    gap: clamp(8px, 2vmin, 14px);
+  }
+
+  .start-title {
+    font-size: clamp(22px, 5.5vmin, 34px);
+  }
+
+  .start-section {
+    min-width: min(300px, 92vw);
+  }
+
+  .tc-turn {
+    width: calc(10vh - 2px);
+    height: 10vh;
+  }
+
+  .tc-fire {
+    width: clamp(72px, 17vmin, 92px);
+    height: clamp(72px, 17vmin, 92px);
+  }
+
+  .tc-boost {
+    width: clamp(58px, 13vmin, 72px);
+    height: clamp(58px, 13vmin, 72px);
+  }
 }

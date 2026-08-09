@@ -250,7 +250,7 @@ export const createGame = (difficulty: Difficulty = DEFAULT_DIFFICULTY): GameSta
     x: MAP_WIDTH / 2,
     y: MAP_HEIGHT / 2,
     angle: 0,
-    speed: 100,
+    speed: PLAYER_MAX_SPEED / 2,
     bank: 0,
     boost: BOOST_MAX,
     boosting: false,
