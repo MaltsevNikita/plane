@@ -8,6 +8,7 @@ export const MAP_HEIGHT = 3000;
 
 export const PLAYER_MAX_LIVES = 5;
 export const PLAYER_MAX_SPEED = 240;
+export const PLAYER_MIN_SPEED = 70;
 const PLAYER_ACCEL = 150;
 const PLAYER_BRAKE = 220;
 const PLAYER_DRAG = 60;
@@ -612,8 +613,8 @@ export const update = (game: GameState, dt: number, timeMs: number): void => {
     p.boost = Math.min(BOOST_MAX, p.boost + BOOST_RECHARGE_RATE * sdt);
     if (thrust) p.speed = Math.min(PLAYER_MAX_SPEED, p.speed + PLAYER_ACCEL * sdt);
   }
-  if (brake) p.speed = Math.max(0, p.speed - PLAYER_BRAKE * sdt);
-  if (!p.boosting && !thrust && !brake) p.speed = Math.max(0, p.speed - PLAYER_DRAG * sdt);
+  if (brake) p.speed = Math.max(PLAYER_MIN_SPEED, p.speed - PLAYER_BRAKE * sdt);
+  if (!p.boosting && !thrust && !brake) p.speed = Math.max(PLAYER_MIN_SPEED, p.speed - PLAYER_DRAG * sdt);
 
   p.x = clamp(p.x + Math.cos(p.angle) * p.speed * sdt, PLAYER_MARGIN, MAP_WIDTH - PLAYER_MARGIN);
   p.y = clamp(p.y + Math.sin(p.angle) * p.speed * sdt, PLAYER_MARGIN, MAP_HEIGHT - PLAYER_MARGIN);
