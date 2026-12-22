@@ -19,7 +19,7 @@ npm run build    # статический экспорт в ./out
 Игра собирается как статический сайт (`output: 'export'`) и публикуется автоматически
 через GitHub Actions — `.github/workflows/deploy.yml` при пуше в `main`.
 
-Живая версия: https://maltsevniki.github.io/plane/
+Живая версия: https://maltsevnikita.github.io/plane/
 
 Так как сайт живёт в подкаталоге `/plane/`, при сборке задаётся
 `NEXT_PUBLIC_BASE_PATH=/plane` (иначе ассеты из `/_next/...` не найдутся).
