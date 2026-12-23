@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   createGame,
-  fire,
   update,
   generateMathProblem,
   PLAYER_MAX_SPEED,
@@ -27,6 +26,11 @@ const DIFFICULTY_LABELS: Record<Difficulty, string> = {
   hard: 'Сложная',
 };
 
+const DIFFICULTY_ORDER: Difficulty[] = ['easy', 'medium', 'hard'];
+
+type StartFocus = 'difficulty' | 'settings' | 'play';
+const START_FOCUS_ORDER: StartFocus[] = ['difficulty', 'settings', 'play'];
+
 const DEFAULT_PAUSE_INTERVAL_SEC = 25;
 const MIN_PAUSE_INTERVAL_SEC = 10;
 const MAX_PAUSE_INTERVAL_SEC = 120;
@@ -49,9 +53,12 @@ export default function AerialGame() {
   const digitPauseRef = useRef<((d: string) => void) | null>(null);
   const backspacePauseRef = useRef<(() => void) | null>(null);
   const submitPauseRef = useRef<(() => void) | null>(null);
+  const startFocusRef = useRef<StartFocus>('play');
+  const settingsOpenRef = useRef(false);
 
   const [screen, setScreen] = useState<Screen>('start');
   const [difficulty, setDifficulty] = useState<Difficulty>(DEFAULT_DIFFICULTY);
+  const [startFocus, setStartFocus] = useState<StartFocus>('play');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [pauseIntervalSec, setPauseIntervalSec] = useState(DEFAULT_PAUSE_INTERVAL_SEC);
   const pauseIntervalRef = useRef(DEFAULT_PAUSE_INTERVAL_SEC);
@@ -74,6 +81,14 @@ export default function AerialGame() {
   useEffect(() => {
     pausedStateRef.current = paused;
   }, [paused]);
+
+  useEffect(() => {
+    startFocusRef.current = startFocus;
+  }, [startFocus]);
+
+  useEffect(() => {
+    settingsOpenRef.current = settingsOpen;
+  }, [settingsOpen]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -159,30 +174,102 @@ export default function AerialGame() {
         }
         return;
       }
+
       if (screenRefValue === 'playing') {
-        if (k === 'r') restartGame();
-      } else if (k === 'enter') {
-        e.preventDefault();
-        startGame(difficultyRef.current);
+        const over = !!game && game.status !== 'playing';
+        if (over) {
+          if (k === 'r' || k === 'enter') {
+            e.preventDefault();
+            restartGame();
+          }
+          return;
+        }
+        if (k === 'r') {
+          restartGame();
+          return;
+        }
+        game?.keys.add(k);
+        return;
       }
-      game?.keys.add(k);
+
+      // Start screen: keyboard-only navigation.
+      const focus = startFocusRef.current;
+      const setFocus = (next: StartFocus) => {
+        startFocusRef.current = next;
+        setStartFocus(next);
+      };
+      const cycleDifficulty = (dir: number) => {
+        const idx = Math.max(0, DIFFICULTY_ORDER.indexOf(difficultyRef.current));
+        const next =
+          DIFFICULTY_ORDER[(idx + dir + DIFFICULTY_ORDER.length) % DIFFICULTY_ORDER.length];
+        difficultyRef.current = next;
+        setDifficulty(next);
+      };
+      const changePauseInterval = (dir: number) => {
+        const next = Math.min(
+          MAX_PAUSE_INTERVAL_SEC,
+          Math.max(
+            MIN_PAUSE_INTERVAL_SEC,
+            pauseIntervalRef.current + dir * PAUSE_INTERVAL_STEP_SEC,
+          ),
+        );
+        pauseIntervalRef.current = next;
+        setPauseIntervalSec(next);
+      };
+
+      if (k === 'arrowup' || k === 'arrowdown') {
+        const i = START_FOCUS_ORDER.indexOf(focus);
+        const delta = k === 'arrowup' ? -1 : 1;
+        setFocus(
+          START_FOCUS_ORDER[
+            (i + delta + START_FOCUS_ORDER.length) % START_FOCUS_ORDER.length
+          ],
+        );
+        return;
+      }
+
+      if (k === 'arrowleft' || k === 'arrowright') {
+        const dir = k === 'arrowleft' ? -1 : 1;
+        if (focus === 'difficulty') {
+          cycleDifficulty(dir);
+        } else if (focus === 'settings') {
+          if (!settingsOpenRef.current) {
+            settingsOpenRef.current = true;
+            setSettingsOpen(true);
+          }
+          changePauseInterval(dir);
+        }
+        return;
+      }
+
+      if (k === 'enter') {
+        e.preventDefault();
+        if (focus === 'play') {
+          startGame(difficultyRef.current);
+        } else if (focus === 'difficulty') {
+          cycleDifficulty(1);
+        } else if (focus === 'settings') {
+          const next = !settingsOpenRef.current;
+          settingsOpenRef.current = next;
+          setSettingsOpen(next);
+        }
+        return;
+      }
+
+      if (k === 's') {
+        const next = !settingsOpenRef.current;
+        settingsOpenRef.current = next;
+        setSettingsOpen(next);
+        setFocus('settings');
+      }
     };
     const onKeyUp = (e: KeyboardEvent) => {
       if (pausedRef) return;
       game?.keys.delete(e.key.toLowerCase());
     };
-    const onMouseDown = (e: MouseEvent) => {
-      if (pausedRef) return;
-      if (game && game.status === 'playing') {
-        const target = e.target as HTMLElement | null;
-        if (target && target.closest('.touch-controls')) return;
-        fire(game, performance.now());
-      }
-    };
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('mousedown', onMouseDown);
 
     const loop = (time: number) => {
       const dt = Math.min((time - lastTime) / 1000, 0.05);
@@ -231,7 +318,6 @@ export default function AerialGame() {
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('mousedown', onMouseDown);
       renderer.dispose();
     };
   }, []);
@@ -306,7 +392,7 @@ export default function AerialGame() {
               <li><b>W</b> / <b>↑</b> — газ</li>
               <li><b>S</b> / <b>↓</b> — тормоз</li>
               <li><b>A</b> / <b>D</b> / <b>←</b> / <b>→</b> — поворот</li>
-              <li><b>Пробел</b> / <b>ЛКМ</b> — ракеты (самонаведение по прицелу)</li>
+              <li><b>Пробел</b> — ракеты (самонаведение по прицелу)</li>
               <li><b>F</b> — форсаж (уйти от ракет)</li>
               <li><b>R</b> — перезапуск</li>
             </ul>
@@ -314,7 +400,7 @@ export default function AerialGame() {
 
           <div className="start-section">
             <h2 className="start-heading">Сложность</h2>
-            <div className="difficulty-row">
+            <div className={`difficulty-row ${startFocus === 'difficulty' ? 'focused' : ''}`}>
               {(Object.keys(DIFFICULTY_LABELS) as Difficulty[]).map((d) => (
                 <button
                   key={d}
@@ -330,7 +416,7 @@ export default function AerialGame() {
           <div className="start-section">
             <div className="settings-head">
               <h2 className="start-heading">Настройки</h2>
-              <button className="settings-btn" onClick={handleToggleSettings}>
+              <button className={`settings-btn ${startFocus === 'settings' ? 'focused' : ''}`} onClick={handleToggleSettings}>
                 {settingsOpen ? 'Скрыть' : 'Настройки'}
               </button>
             </div>
@@ -353,14 +439,15 @@ export default function AerialGame() {
                   <span>{MIN_PAUSE_INTERVAL_SEC} сек</span>
                   <span>{MAX_PAUSE_INTERVAL_SEC} сек</span>
                 </div>
+                <p className="start-hint">← → меняют интервал паузы</p>
               </div>
             )}
           </div>
 
-          <button className="start-btn" onClick={handleStart}>
+          <button className={`start-btn ${startFocus === 'play' ? 'focused' : ''}`} onClick={handleStart}>
             Играть
           </button>
-          <p className="start-hint">или нажми Enter</p>
+          <p className="start-hint">↑ ↓ — выбор пункта · ← → — изменить · Enter — подтвердить</p>
         </div>
       )}
 
@@ -421,6 +508,7 @@ export default function AerialGame() {
               <button className="restart-btn" onClick={handleRestart}>
                 Играть заново
               </button>
+              <p className="start-hint">Enter или R — играть заново</p>
             </div>
           )}
 
@@ -431,6 +519,7 @@ export default function AerialGame() {
               <button className="restart-btn" onClick={handleRestart}>
                 Играть заново
               </button>
+              <p className="start-hint">Enter или R — играть заново</p>
             </div>
           )}
         </>

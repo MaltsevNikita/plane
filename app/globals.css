@@ -655,3 +655,44 @@ input {
     height: clamp(58px, 13vmin, 72px);
   }
 }
+
+/* Клавиатурное управление: на устройствах с мышью кнопки только индикаторы,
+   на сенсорных экранах тапы остаются доступны вместе с TouchControls */
+@media (hover: hover) and (pointer: fine) {
+  .game-canvas {
+    cursor: none;
+  }
+
+  .start-btn,
+  .restart-btn,
+  .difficulty-btn,
+  .settings-btn,
+  .key-btn,
+  .settings-slider {
+    pointer-events: none;
+  }
+}
+
+.difficulty-row.focused {
+  outline: 2px solid #9cc6ee;
+  outline-offset: 6px;
+  border-radius: 12px;
+}
+
+.settings-btn.focused {
+  background: rgba(156, 198, 238, 0.25);
+  border-color: #9cc6ee;
+  color: #ffffff;
+  box-shadow: 0 0 14px rgba(120, 180, 255, 0.45);
+}
+
+.start-btn.focused {
+  background: #c2ddff;
+  box-shadow: 0 0 26px rgba(120, 180, 255, 0.75);
+  transform: translateY(-2px);
+}
+
+.restart-btn.focused {
+  background: #ffffff;
+  box-shadow: 0 0 18px rgba(255, 255, 255, 0.5);
+}
