@@ -68,7 +68,7 @@ const DIFFICULTY_ORDER: Difficulty[] = ['easy', 'medium', 'hard'];
 type StartFocus = 'difficulty' | 'settings' | 'play';
 const START_FOCUS_ORDER: StartFocus[] = ['difficulty', 'settings', 'play'];
 
-const DEFAULT_PAUSE_INTERVAL_SEC = 60;
+const DEFAULT_PAUSE_INTERVAL_SEC = 30;
 const MIN_PAUSE_INTERVAL_SEC = 10;
 const MAX_PAUSE_INTERVAL_SEC = 120;
 const PAUSE_INTERVAL_STEP_SEC = 5;
@@ -496,7 +496,7 @@ export default function AerialGame() {
           <p className="start-desc">
             Враги прилетают волнами — с каждой волной их больше и они злее. Сбивай самолёты и
             копи очки, пока не кончатся 5 жизней. Вражеские ракеты можно сбивать своими.
-            Каждую минуту игра встаёт на паузу — реши пример, чтобы продолжить.
+            Каждые 30 секунд игра встаёт на паузу — реши пример, чтобы продолжить.
           </p>
           <p className="start-desc start-score-desc">
             Очки: 100 за самолёт, 25 за ракету, 500 × номер волны за зачистку волны.
