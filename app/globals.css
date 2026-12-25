@@ -102,6 +102,65 @@ input {
   right: calc(20px + env(safe-area-inset-right, 0px));
   font-size: clamp(14px, 2.2vmin, 18px);
   color: #ff6b6b;
+  text-align: right;
+  line-height: 1.35;
+}
+
+.hud-score {
+  margin-top: 2px;
+  font-size: clamp(15px, 2.4vmin, 20px);
+  color: #fde68a;
+  text-shadow: 0 0 8px rgba(253, 224, 71, 0.55);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-wave {
+  font-size: clamp(11px, 1.7vmin, 13px);
+  letter-spacing: 1px;
+  color: #93c5fd;
+  text-transform: uppercase;
+}
+
+.wave-notice {
+  position: absolute;
+  left: 50%;
+  top: 26%;
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
+  padding: clamp(8px, 1.6vmin, 12px) clamp(16px, 3vmin, 26px);
+  border-radius: 12px;
+  background: rgba(8, 20, 40, 0.62);
+  border: 1px solid rgba(147, 197, 253, 0.35);
+  backdrop-filter: blur(4px);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+  animation: wave-pop 260ms ease;
+}
+
+.wave-notice-title {
+  font-size: clamp(15px, 2.6vmin, 20px);
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #7ee2a8;
+  text-shadow: 0 0 14px rgba(126, 226, 168, 0.6);
+}
+
+.wave-notice-sub {
+  margin-top: 2px;
+  font-size: clamp(11px, 1.7vmin, 13px);
+  color: rgba(230, 240, 255, 0.75);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes wave-pop {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+  }
 }
 
 .hud-speed {
@@ -536,7 +595,7 @@ input {
   left: auto;
   right: calc(16px + env(safe-area-inset-right, 0px));
   bottom: auto;
-  top: calc(56px + env(safe-area-inset-top, 0px));
+  top: calc(132px + env(safe-area-inset-top, 0px));
 }
 
 .touch-mode .hud-speed {
@@ -695,4 +754,205 @@ input {
 .restart-btn.focused {
   background: #ffffff;
   box-shadow: 0 0 18px rgba(255, 255, 255, 0.5);
+}
+
+/* ============ Очки и турнирная таблица ============ */
+
+.start-score-desc {
+  font-size: clamp(11px, 1.6vmin, 13px);
+  color: rgba(230, 240, 255, 0.6);
+}
+
+.difficulty-mult {
+  margin-left: 6px;
+  font-size: 0.75em;
+  font-weight: 600;
+  opacity: 0.65;
+}
+
+.lb-empty {
+  margin: 0;
+  font-size: clamp(12px, 1.8vmin, 14px);
+  color: rgba(230, 240, 255, 0.55);
+}
+
+.lb-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: clamp(11px, 1.7vmin, 13px);
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-table th {
+  padding: 2px 6px 6px;
+  font-size: clamp(10px, 1.5vmin, 11px);
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: rgba(156, 198, 238, 0.75);
+  text-align: right;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.lb-table th:nth-child(2) {
+  text-align: left;
+}
+
+.lb-table td {
+  padding: 3px 6px;
+  color: rgba(230, 240, 255, 0.9);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.lb-table .lb-place {
+  color: rgba(230, 240, 255, 0.45);
+  width: 1.6em;
+}
+
+.lb-table .lb-name {
+  text-align: left;
+  max-width: 9em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lb-table .lb-score {
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.lb-table .lb-diff {
+  color: rgba(230, 240, 255, 0.6);
+}
+
+.lb-table tr.lb-top .lb-place {
+  color: #fde68a;
+  font-weight: 800;
+}
+
+.lb-table tr.lb-top .lb-name,
+.lb-table tr.lb-top .lb-score {
+  color: #ffffff;
+}
+
+.lb-table tr.lb-new {
+  background: rgba(126, 226, 168, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(126, 226, 168, 0.45);
+}
+
+.final-stats {
+  display: flex;
+  gap: clamp(12px, 3vmin, 28px);
+  padding: clamp(8px, 1.4vmin, 12px) clamp(16px, 3vmin, 26px);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.final-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.final-stat span {
+  font-size: clamp(10px, 1.5vmin, 11px);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.final-stat b {
+  font-size: clamp(20px, 3.4vmin, 26px);
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-form {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: clamp(10px, 1.8vmin, 14px) clamp(14px, 3vmin, 24px);
+  border-radius: 12px;
+  background: rgba(8, 20, 40, 0.6);
+  border: 1px solid rgba(126, 226, 168, 0.35);
+}
+
+.lb-form-hint {
+  margin: 0;
+  font-size: clamp(11px, 1.7vmin, 13px);
+  color: rgba(230, 240, 255, 0.75);
+}
+
+.lb-form-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.lb-name-input {
+  width: clamp(140px, 26vmin, 200px);
+  padding: clamp(7px, 1.3vmin, 9px) clamp(10px, 1.8vmin, 14px);
+  font-size: clamp(13px, 2vmin, 16px);
+  font-weight: 700;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 8px;
+  outline: none;
+  pointer-events: auto;
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+
+.lb-name-input:focus {
+  border-color: #7ee2a8;
+  box-shadow: 0 0 14px rgba(126, 226, 168, 0.45);
+}
+
+.lb-name-input::placeholder {
+  color: rgba(230, 240, 255, 0.35);
+}
+
+.lb-save-btn {
+  padding: clamp(8px, 1.4vmin, 10px) clamp(14px, 2.6vmin, 20px);
+  font-size: clamp(12px, 1.9vmin, 15px);
+  font-weight: 800;
+  color: #05070d;
+  background: #7ee2a8;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+
+.lb-save-btn:hover {
+  background: #a7efc4;
+}
+
+.lb-skip-btn {
+  padding: 4px 10px;
+  font-size: clamp(10px, 1.6vmin, 12px);
+  font-weight: 700;
+  color: rgba(230, 240, 255, 0.6);
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.lb-skip-btn:hover {
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+.lb-form-done {
+  margin: 0;
+  font-size: clamp(12px, 1.9vmin, 14px);
+  font-weight: 700;
+  color: #7ee2a8;
 }

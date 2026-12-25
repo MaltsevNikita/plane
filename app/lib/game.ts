@@ -39,6 +39,15 @@ const FIRE_COOLDOWN = 0.33;
 const INVULNERABILITY_MS = 1500;
 
 // ============================================================
+// Очки и волны
+// ============================================================
+export const SCORE_PER_KILL = 100;
+export const SCORE_PER_MISSILE = 25;
+export const SCORE_PER_WAVE = 500;
+export const WAVE_DELAY_SEC = 2.5;
+export const MAX_ENEMIES_PER_WAVE = 14;
+
+// ============================================================
 // Сложность
 // ============================================================
 export type Difficulty = 'easy' | 'medium' | 'hard';
@@ -101,10 +110,16 @@ export const DIFFICULTIES: Record<Difficulty, DifficultyConfig> = {
 
 export const DEFAULT_DIFFICULTY: Difficulty = 'medium';
 
+export const DIFFICULTY_SCORE_MULT: Record<Difficulty, number> = {
+  easy: 1,
+  medium: 1.5,
+  hard: 2,
+};
+
 // ============================================================
 // Типы
 // ============================================================
-export type GameStatus = 'playing' | 'won' | 'lost';
+export type GameStatus = 'playing' | 'lost';
 
 export interface PlayerState {
   x: number;
@@ -166,6 +181,9 @@ export interface HudData {
   lives: number;
   boost: number;
   boosting: boolean;
+  score: number;
+  wave: number;
+  waveDelay: number;
 }
 
 export interface MathProblem {
@@ -190,6 +208,7 @@ export interface GameState {
   missiles: MissileState[];
   explosions: Explosion[];
   kills: number;
+  killsThisWave: number;
   total: number;
   lives: number;
   invulnerableUntil: number;
@@ -199,6 +218,10 @@ export interface GameState {
   keys: Set<string>;
   lastShot: number;
   idSeq: number;
+  wave: number;
+  score: number;
+  waveDelay: number;
+  baseEnemyCount: number;
 }
 
 // ============================================================
@@ -243,56 +266,69 @@ const steerToward = (
 };
 
 // ============================================================
+// Волны: масштабирование сложности и спавн
+// ============================================================
+const waveSpeedMul = (wave: number): number => Math.min(1 + 0.05 * (wave - 1), 1.6);
+
+const waveCooldownMul = (wave: number): number => Math.max(1 - 0.05 * (wave - 1), 0.55);
+
+const waveAggroBonus = (wave: number): number => Math.min(10 * (wave - 1), 150);
+
+const createEnemy = (game: GameState): EnemyState => {
+  const { player } = game;
+  let x = 0;
+  let y = 0;
+  let tries = 0;
+  do {
+    x = rand(ENEMY_MARGIN, MAP_WIDTH - ENEMY_MARGIN);
+    y = rand(ENEMY_MARGIN, MAP_HEIGHT - ENEMY_MARGIN);
+    tries++;
+  } while (dist(x, y, player.x, player.y) < 500 && tries < 60);
+
+  return {
+    id: nextId(game),
+    x,
+    y,
+    angle: rand(0, Math.PI * 2),
+    prevAngle: 0,
+    speed: 0,
+    aggro: false,
+    waypoint: null,
+    bank: 0,
+    nextShot: 0,
+  };
+};
+
+const spawnWave = (game: GameState): void => {
+  const count = Math.min(game.baseEnemyCount + (game.wave - 1), MAX_ENEMIES_PER_WAVE);
+  for (let i = 0; i < count; i++) {
+    game.enemies.push(createEnemy(game));
+  }
+  game.total = count;
+  game.killsThisWave = 0;
+};
+
+// ============================================================
 // Создание игры
 // ============================================================
 export const createGame = (difficulty: Difficulty = DEFAULT_DIFFICULTY): GameState => {
   const config = DIFFICULTIES[difficulty];
-  const player: PlayerState = {
-    x: MAP_WIDTH / 2,
-    y: MAP_HEIGHT / 2,
-    angle: 0,
-    speed: PLAYER_MAX_SPEED / 2,
-    bank: 0,
-    boost: BOOST_MAX,
-    boosting: false,
-  };
-
-  const enemies: EnemyState[] = [];
-  const count = Math.round(rand(config.enemyCountMin, config.enemyCountMax));
-  let idSeq = 0;
-
-  for (let i = 0; i < count; i++) {
-    const id = ++idSeq;
-    let x = 0;
-    let y = 0;
-    let tries = 0;
-    do {
-      x = rand(ENEMY_MARGIN, MAP_WIDTH - ENEMY_MARGIN);
-      y = rand(ENEMY_MARGIN, MAP_HEIGHT - ENEMY_MARGIN);
-      tries++;
-    } while (dist(x, y, player.x, player.y) < 500 && tries < 60);
-
-    enemies.push({
-      id,
-      x,
-      y,
-      angle: rand(0, Math.PI * 2),
-      prevAngle: 0,
-      speed: 0,
-      aggro: false,
-      waypoint: null,
+  const game: GameState = {
+    player: {
+      x: MAP_WIDTH / 2,
+      y: MAP_HEIGHT / 2,
+      angle: 0,
+      speed: PLAYER_MAX_SPEED / 2,
       bank: 0,
-      nextShot: 0,
-    });
-  }
-
-  return {
-    player,
-    enemies,
+      boost: BOOST_MAX,
+      boosting: false,
+    },
+    enemies: [],
     missiles: [],
     explosions: [],
     kills: 0,
-    total: count,
+    killsThisWave: 0,
+    total: 0,
     lives: PLAYER_MAX_LIVES,
     invulnerableUntil: 0,
     difficulty,
@@ -300,8 +336,15 @@ export const createGame = (difficulty: Difficulty = DEFAULT_DIFFICULTY): GameSta
     status: 'playing',
     keys: new Set<string>(),
     lastShot: 0,
-    idSeq,
+    idSeq: 0,
+    wave: 1,
+    score: 0,
+    waveDelay: 0,
+    baseEnemyCount: Math.round(rand(config.enemyCountMin, config.enemyCountMax)),
   };
+
+  spawnWave(game);
+  return game;
 };
 
 // ============================================================
@@ -381,13 +424,16 @@ const spawnExplosion = (game: GameState, x: number, y: number): void => {
 const updateEnemies = (game: GameState, dt: number, timeMs: number): void => {
   const cfg = game.config;
   const safeDt = Math.max(dt, 1e-4);
+  const speedMul = waveSpeedMul(game.wave);
+  const aggroRange = cfg.aggroRange + waveAggroBonus(game.wave);
+  const cooldownMul = waveCooldownMul(game.wave);
   for (const e of game.enemies) {
     e.prevAngle = e.angle;
     const d = dist(e.x, e.y, game.player.x, game.player.y);
-    if (d < cfg.aggroRange) e.aggro = true;
+    if (d < aggroRange) e.aggro = true;
 
     if (e.aggro) {
-      e.speed = approach(e.speed, cfg.attackSpeed, cfg.enemyAccel * dt);
+      e.speed = approach(e.speed, cfg.attackSpeed * speedMul, cfg.enemyAccel * dt);
 
       if (d > ENEMY_ORBIT_FAR) {
         // далеко — летим к игроку
@@ -431,10 +477,10 @@ const updateEnemies = (game: GameState, dt: number, timeMs: number): void => {
       // стрельба
       if (d < ENEMY_FIRE_RANGE && timeMs >= e.nextShot) {
         fireEnemyMissile(game, e);
-        e.nextShot = timeMs + rand(cfg.fireCooldownMin, cfg.fireCooldownMax) * 1000;
+        e.nextShot = timeMs + rand(cfg.fireCooldownMin, cfg.fireCooldownMax) * cooldownMul * 1000;
       }
     } else {
-      e.speed = approach(e.speed, cfg.patrolSpeed, cfg.enemyAccel * dt);
+      e.speed = approach(e.speed, cfg.patrolSpeed * speedMul, cfg.enemyAccel * dt);
       if (!e.waypoint || dist(e.x, e.y, e.waypoint.x, e.waypoint.y) < 50) {
         e.waypoint = {
           x: rand(ENEMY_MARGIN, MAP_WIDTH - ENEMY_MARGIN),
@@ -527,6 +573,9 @@ const handleCollisions = (game: GameState, timeMs: number): void => {
         spawnExplosion(game, hx, hy);
         m.ttl = 0;
         em.ttl = 0;
+        if (game.status === 'playing') {
+          game.score += Math.round(SCORE_PER_MISSILE * DIFFICULTY_SCORE_MULT[game.difficulty]);
+        }
         break;
       }
     }
@@ -549,7 +598,11 @@ const handleCollisions = (game: GameState, timeMs: number): void => {
       }
     }
     game.enemies = game.enemies.filter((e) => !destroyed.has(e.id));
-    game.kills = game.total - game.enemies.length;
+    game.kills += destroyed.size;
+    game.killsThisWave += destroyed.size;
+    if (game.status === 'playing') {
+      game.score += Math.round(destroyed.size * SCORE_PER_KILL * DIFFICULTY_SCORE_MULT[game.difficulty]);
+    }
   }
 
   // вражеские ракеты по игроку
@@ -626,5 +679,22 @@ export const update = (game: GameState, dt: number, timeMs: number): void => {
   handleCollisions(game, timeMs);
   updateExplosions(game, sdt);
 
-  if (game.enemies.length === 0) game.status = 'won';
+  if (game.status !== 'playing') return;
+
+  if (game.enemies.length === 0) {
+    if (game.waveDelay > 0) {
+      game.waveDelay -= sdt;
+      if (game.waveDelay <= 0) {
+        game.waveDelay = 0;
+        game.wave += 1;
+        spawnWave(game);
+      }
+    } else {
+      // волна зачищена — бонус и короткая передышка
+      game.score += Math.round(
+        SCORE_PER_WAVE * game.wave * DIFFICULTY_SCORE_MULT[game.difficulty],
+      );
+      game.waveDelay = WAVE_DELAY_SEC;
+    }
+  }
 };

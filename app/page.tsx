@@ -16,6 +16,17 @@ import {
 } from './lib/game';
 import { GameRenderer } from './lib/renderer';
 import { drawMinimap, MINIMAP_SIZE } from './lib/minimap';
+import {
+  addScore,
+  isTopScore,
+  LEADERBOARD_SIZE,
+  loadLastName,
+  loadScores,
+  pointsToTop,
+  saveLastName,
+  sanitizeName,
+  type ScoreEntry,
+} from './lib/leaderboard';
 import TouchControls from './components/TouchControls';
 
 type Screen = 'start' | 'playing';
@@ -24,6 +35,32 @@ const DIFFICULTY_LABELS: Record<Difficulty, string> = {
   easy: 'Лёгкая',
   medium: 'Средняя',
   hard: 'Сложная',
+};
+
+const DIFFICULTY_MULT: Record<Difficulty, string> = {
+  easy: '×1',
+  medium: '×1.5',
+  hard: '×2',
+};
+
+const pluralWord = (n: number): string => {
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+  if (mod10 === 1 && mod100 !== 11) return 'очка';
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'очка';
+  return 'очков';
+};
+
+const HUD_INITIAL: HudData = {
+  kills: 0,
+  total: 0,
+  speed: 0,
+  lives: PLAYER_MAX_LIVES,
+  boost: 1,
+  boosting: false,
+  score: 0,
+  wave: 1,
+  waveDelay: 0,
 };
 
 const DIFFICULTY_ORDER: Difficulty[] = ['easy', 'medium', 'hard'];
@@ -66,17 +103,27 @@ export default function AerialGame() {
   const [problem, setProblem] = useState<MathProblem | null>(null);
   const [entered, setEntered] = useState('');
   const [wrong, setWrong] = useState(false);
-  const [hud, setHud] = useState<HudData>({
-    kills: 0,
-    total: 0,
-    speed: 0,
-    lives: PLAYER_MAX_LIVES,
-    boost: 1,
-    boosting: false,
-  });
+  const [hud, setHud] = useState<HudData>(HUD_INITIAL);
   const [status, setStatus] = useState<GameStatus>('playing');
   const [isTouch, setIsTouch] = useState(false);
   const pausedStateRef = useRef(false);
+
+  const [scores, setScores] = useState<ScoreEntry[]>([]);
+  const [nameInput, setNameInput] = useState('');
+  const [scoreSaved, setScoreSaved] = useState(false);
+  const [savedPlace, setSavedPlace] = useState<number | null>(null);
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const [formSkipped, setFormSkipped] = useState(false);
+  const [finalStats, setFinalStats] = useState<{
+    score: number;
+    kills: number;
+    wave: number;
+  } | null>(null);
+
+  useEffect(() => {
+    setScores(loadScores());
+    setNameInput(loadLastName());
+  }, []);
 
   useEffect(() => {
     pausedStateRef.current = paused;
@@ -144,7 +191,12 @@ export default function AerialGame() {
       setDifficulty(diff);
       setScreen('playing');
       setStatus('playing');
-      setHud({ kills: 0, total: game.total, speed: PLAYER_MAX_SPEED / 2, lives: game.lives, boost: 1, boosting: false });
+      setFinalStats(null);
+      setScoreSaved(false);
+      setSavedPlace(null);
+      setSavedId(null);
+      setFormSkipped(false);
+      setHud({ ...HUD_INITIAL, total: game.total, speed: PLAYER_MAX_SPEED / 2, lives: game.lives });
     };
     const restartGame = () => {
       startGame(difficultyRef.current);
@@ -163,6 +215,13 @@ export default function AerialGame() {
     resumePauseRef.current = resumeGame;
 
     const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+      ) {
+        return;
+      }
       const k = e.key.toLowerCase();
       if (k === ' ' || k.startsWith('arrow')) e.preventDefault();
       if (pausedRef) {
@@ -293,7 +352,7 @@ export default function AerialGame() {
         renderer.render(game, dt, time);
         if (minimapCtx) drawMinimap(minimapCtx, game, minimapSize);
 
-        if (time - lastHud > 100) {
+        if (time - lastHud > 100 && game.status === 'playing') {
           lastHud = time;
           setHud({
             kills: game.kills,
@@ -302,11 +361,19 @@ export default function AerialGame() {
             lives: game.lives,
             boost: game.player.boost,
             boosting: game.player.boosting,
+            score: game.score,
+            wave: game.wave,
+            waveDelay: game.waveDelay,
           });
         }
         if (game.status !== statusRef) {
-          statusRef = game.status;
-          setStatus(game.status);
+          const g = game;
+          statusRef = g.status;
+          setStatus(g.status);
+          if (g.status === 'lost') {
+            setHud((prev) => ({ ...prev, score: g.score, wave: g.wave, lives: 0, waveDelay: 0 }));
+            setFinalStats({ score: g.score, kills: g.kills, wave: g.wave });
+          }
         }
       }
       rafId = requestAnimationFrame(loop);
@@ -361,12 +428,57 @@ export default function AerialGame() {
     pauseIntervalRef.current = v;
   };
 
+  const handleSaveScore = () => {
+    if (!finalStats || scoreSaved) return;
+    const result = addScore({
+      name: sanitizeName(nameInput) || 'Игрок',
+      score: finalStats.score,
+      kills: finalStats.kills,
+      wave: finalStats.wave,
+      difficulty: difficultyRef.current,
+    });
+    setScores(result.entries);
+    setSavedPlace(result.place);
+    setSavedId(result.entry.id);
+    setScoreSaved(true);
+    setNameInput(result.entry.name);
+    saveLastName(result.entry.name);
+    const active = document.activeElement as HTMLElement | null;
+    active?.blur();
+  };
+
+  const handleSkipSave = () => {
+    setFormSkipped(true);
+    const active = document.activeElement as HTMLElement | null;
+    active?.blur();
+  };
+
+  const handleNameKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleSaveScore();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      handleSkipSave();
+    }
+  };
+
   const handleTouchKey = (key: string, down: boolean) => {
     const g = gameRef.current;
     if (!g || pausedStateRef.current) return;
     if (down) g.keys.add(key);
     else g.keys.delete(key);
   };
+
+  const qualifies = !!finalStats && isTopScore(finalStats.score, scores);
+
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (qualifies && !formSkipped && !scoreSaved) {
+      nameInputRef.current?.focus();
+    }
+  }, [qualifies, formSkipped, scoreSaved]);
 
   return (
     <div className={`game-root ${isTouch ? 'touch-mode' : ''}`}>
@@ -382,8 +494,12 @@ export default function AerialGame() {
         <div className="overlay overlay-start">
           <h1 className="start-title">World of Samolёtiks</h1>
           <p className="start-desc">
-            Уничтожь все вражеские истребители на карте, прежде чем они собьют тебя.
-            У тебя 5 жизней. Вражеские ракеты можно сбивать своими.
+            Враги прилетают волнами — с каждой волной их больше и они злее. Сбивай самолёты и
+            копи очки, пока не кончатся 5 жизней. Вражеские ракеты можно сбивать своими.
+          </p>
+          <p className="start-desc start-score-desc">
+            Очки: 100 за самолёт, 25 за ракету, 500 × номер волны за зачистку волны.
+            Множитель сложности ×1 / ×1.5 / ×2.
           </p>
 
           <div className="start-section">
@@ -408,6 +524,7 @@ export default function AerialGame() {
                   onClick={() => handleSelectDifficulty(d)}
                 >
                   {DIFFICULTY_LABELS[d]}
+                  <span className="difficulty-mult">{DIFFICULTY_MULT[d]}</span>
                 </button>
               ))}
             </div>
@@ -444,6 +561,42 @@ export default function AerialGame() {
             )}
           </div>
 
+          <div className="start-section">
+            <h2 className="start-heading">Турнирная таблица</h2>
+            {scores.length === 0 ? (
+              <p className="lb-empty">Рекордов пока нет — стань первым</p>
+            ) : (
+              <table className="lb-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Игрок</th>
+                    <th>Очки</th>
+                    <th>Волна</th>
+                    <th>Сложн.</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {scores.slice(0, LEADERBOARD_SIZE).map((e, i) => (
+                    <tr
+                      key={e.id}
+                      className={[i < 3 ? 'lb-top' : '', e.id === savedId ? 'lb-new' : '']
+                        .filter(Boolean)
+                        .join(' ')}
+                    >
+                      <td className="lb-place">{i + 1}</td>
+                      <td className="lb-name">{e.name}</td>
+                      <td className="lb-score">{e.score}</td>
+                      <td className="lb-wave">{e.wave}</td>
+                      <td className="lb-diff">{DIFFICULTY_LABELS[e.difficulty]}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            <p className="start-hint">Рекорды хранятся на этом устройстве</p>
+          </div>
+
           <button className={`start-btn ${startFocus === 'play' ? 'focused' : ''}`} onClick={handleStart}>
             Играть
           </button>
@@ -455,7 +608,9 @@ export default function AerialGame() {
         <>
           <div className="hud hud-lives">Жизни: {'❤'.repeat(hud.lives)}</div>
           <div className="hud hud-kills">
-            Сбито: {hud.kills}/{hud.total}
+            <div className="hud-stats-row">Сбито: {hud.kills}/{hud.total}</div>
+            <div className="hud-score">Очки: {hud.score}</div>
+            <div className="hud-wave">Волна {hud.wave}</div>
           </div>
           <div className="hud hud-speed">
             <div>Скорость: {hud.speed}</div>
@@ -472,6 +627,15 @@ export default function AerialGame() {
               <div className="hud-boost-fill" style={{ width: `${hud.boost * 100}%` }} />
             </div>
           </div>
+
+          {hud.waveDelay > 0 && status === 'playing' && (
+            <div className="wave-notice">
+              <div className="wave-notice-title">Волна {hud.wave} зачищена!</div>
+              <div className="wave-notice-sub">
+                Следующая через {hud.waveDelay.toFixed(1)} с
+              </div>
+            </div>
+          )}
 
           {paused && problem && (
             <div className="overlay overlay-pause">
@@ -501,21 +665,72 @@ export default function AerialGame() {
             </div>
           )}
 
-          {status === 'won' && (
-            <div className="overlay overlay-win">
-              <h1 className="overlay-title">ПОБЕДА!</h1>
-              <p className="overlay-sub">Все вражеские самолеты уничтожены</p>
-              <button className="restart-btn" onClick={handleRestart}>
-                Играть заново
-              </button>
-              <p className="start-hint">Enter или R — играть заново</p>
-            </div>
-          )}
-
           {status === 'lost' && (
             <div className="overlay overlay-lose">
               <h1 className="overlay-title">ПОРАЖЕНИЕ</h1>
               <p className="overlay-sub">Ваш самолет был сбит</p>
+
+              {finalStats && (
+                <div className="final-stats">
+                  <div className="final-stat">
+                    <span>Очки</span>
+                    <b>{finalStats.score}</b>
+                  </div>
+                  <div className="final-stat">
+                    <span>Волна</span>
+                    <b>{finalStats.wave}</b>
+                  </div>
+                  <div className="final-stat">
+                    <span>Сбито</span>
+                    <b>{finalStats.kills}</b>
+                  </div>
+                </div>
+              )}
+
+              {qualifies && !formSkipped && !scoreSaved && (
+                <div className="lb-form">
+                  <p className="lb-form-hint">
+                    Результат попадает в топ-{LEADERBOARD_SIZE}! Как тебя записать?
+                  </p>
+                  <div className="lb-form-row">
+                    <input
+                      className="lb-name-input"
+                      ref={nameInputRef}
+                      value={nameInput}
+                      onChange={(e) => setNameInput(e.target.value)}
+                      onKeyDown={handleNameKeyDown}
+                      maxLength={16}
+                      placeholder="Имя"
+                      spellCheck={false}
+                    />
+                    <button className="lb-save-btn" onClick={handleSaveScore}>
+                      Сохранить
+                    </button>
+                  </div>
+                  <button className="lb-skip-btn" onClick={handleSkipSave}>
+                    Пропустить
+                  </button>
+                  <p className="lb-form-hint">Enter — сохранить · Esc — пропустить</p>
+                </div>
+              )}
+
+              {scoreSaved && savedPlace !== null && (
+                <p className="lb-form-done">Сохранено — место #{savedPlace}</p>
+              )}
+
+              {finalStats && !scoreSaved && (formSkipped || !qualifies) && (
+                <p className="overlay-sub">
+                  {formSkipped
+                    ? 'Результат не сохранён'
+                    : finalStats.score <= 0
+                      ? 'Очков нет — записывать нечего'
+                      : `До топ-${LEADERBOARD_SIZE} не хватило ${pointsToTop(
+                          finalStats.score,
+                          scores,
+                        )} ${pluralWord(pointsToTop(finalStats.score, scores))}`}
+                </p>
+              )}
+
               <button className="restart-btn" onClick={handleRestart}>
                 Играть заново
               </button>
