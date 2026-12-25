@@ -192,13 +192,14 @@ export interface MathProblem {
 }
 
 export const generateMathProblem = (): MathProblem => {
+  // Примеры для 1 класса: сложение и вычитание в пределах 20, без отрицательных ответов.
   if (Math.random() < 0.5) {
     const a = 1 + Math.floor(Math.random() * 9);
-    const b = 1 + Math.floor(Math.random() * 9);
+    const b = 1 + Math.floor(Math.random() * (20 - a));
     return { text: `${a} + ${b} = ?`, answer: a + b };
   }
-  const a = 5 + Math.floor(Math.random() * 6);
-  const b = 1 + Math.floor(Math.random() * 4);
+  const a = 2 + Math.floor(Math.random() * 17);
+  const b = 1 + Math.floor(Math.random() * (a - 1));
   return { text: `${a} − ${b} = ?`, answer: a - b };
 };
 
