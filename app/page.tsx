@@ -334,6 +334,12 @@ export default function AerialGame() {
       const dt = Math.min((time - lastTime) / 1000, 0.05);
       lastTime = time;
 
+      // Ограничение FPS для слабых устройств
+      if (dt < 1/30) {
+        rafId = requestAnimationFrame(loop);
+        return;
+      }
+
       if (game && screenRefValue === 'playing') {
         if (!pausedRef && game.status === 'playing') {
           pauseTimer += dt * 1000;

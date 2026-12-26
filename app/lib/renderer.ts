@@ -240,7 +240,7 @@ export class GameRenderer {
   constructor(container: HTMLDivElement) {
     this.container = container;
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    this.renderer = new THREE.WebGLRenderer({ antialias: false });
     this.renderer.setClearColor(0xd4eaff);
 
     container.appendChild(this.renderer.domElement);
@@ -251,9 +251,9 @@ export class GameRenderer {
     const initialAspect = container.clientWidth / Math.max(container.clientHeight, 1);
     this.camera = new THREE.PerspectiveCamera(computeVerticalFov(initialAspect), initialAspect, 1, 4500);
 
-    // небо
+    // небо (упрощённая геометрия)
     const sky = new THREE.Mesh(
-      new THREE.SphereGeometry(4000, 24, 14),
+      new THREE.SphereGeometry(2000, 16, 10),
       new THREE.MeshBasicMaterial({
         map: createSkyTexture(),
         side: THREE.BackSide,
@@ -273,10 +273,10 @@ export class GameRenderer {
     const ambient = new THREE.AmbientLight(0xffffff, 0.35);
     this.scene.add(ambient);
 
-    // земля — трава
+    // земля — трава (упрощённый материал)
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(MAP_WIDTH, MAP_HEIGHT),
-      new THREE.MeshStandardMaterial({ color: 0x6f9f45, roughness: 1, metalness: 0 }),
+      new THREE.MeshLambertMaterial({ color: 0x6f9f45 }),
     );
     ground.rotation.x = -Math.PI / 2;
     this.scene.add(ground);
@@ -299,7 +299,8 @@ export class GameRenderer {
   resize = (): void => {
     const w = this.container.clientWidth;
     const h = Math.max(this.container.clientHeight, 1);
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // Оптимизация для слабых устройств: уменьшаем разрешение
+    const dpr = Math.min(window.devicePixelRatio || 1, 0.8);
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h);
     const aspect = w / h;
